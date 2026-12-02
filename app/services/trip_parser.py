@@ -2,32 +2,29 @@ import re
 
 
 def clean_location(value):
-    """Remove trip attributes accidentally appended to a location."""
-    value = re.sub(r"\s+", " ", str(value or "")).strip(" \t\r\n,.;:-")
-    # Remove everything beginning with a trip attribute marker.
+    """Extract only the location, removing trip details accidentally appended."""
+    value = re.sub(r"\s+", " ", str(value or "")).strip()
+
+    # Cut off duration, budget, transport and traveller details.
     value = re.split(
-        r"\b(?:for\s+\d+\s+days?|budget|with\s+budget|"
-        r"spend(?:ing)?\s+(?:of|limit)|"
-        r"i\s+(?:prefer|want|will\s+travel)|"
-        r"by\s+(?:car|bus|train|bike|flight)|"
-        r"(?:car|bus|train|bike|flight)\s+travel|"
-        r"\d[\d,]*(?:\.\d+)?\s*(?:rupees|rs\.?|inr)\b|"
-        r"₹)",
+        r"\b(?:\d{1,2}\s*days?|"
+        r"with\s+\d[\d,]*(?:\.\d+)?\s*(?:budget|rupees|rs\.?|inr)?|"
+        r"\d[\d,]*(?:\.\d+)?\s*(?:budget|rupees|rs\.?|inr)\b|"
+        r"budget|for\s+\d+\s+(?:members|people|persons|travellers|travelers)|"
+        r"₹|by\s+(?:car|bus|train|bike|flight))\b",
         value,
         maxsplit=1,
         flags=re.IGNORECASE,
     )[0]
-    # Common malformed order: "Delhi 20000 Budget Lets Plan 4 Days".
-    value = re.sub(
-        r"\s+\d[\d,]*(?:\.\d+)?\s*(?=budget\b).*$",
-        "",
-        value,
-        flags=re.IGNORECASE,
-    )
-    value = re.sub(r"\s+\d[\d,]*\s*$", "", value)
-    value = re.sub(r"\s+(?:lets?\s+)?plan\b.*$", "", value, flags=re.IGNORECASE)
-    return re.sub(r"\s+", " ", value).strip(" \t\r\n,.;:-").title()
 
+    value = re.sub(r"\s+(?:fro|from)\s*$", "", value, flags=re.IGNORECASE)
+    value = re.sub(r"\s+", " ", value).strip(" \t\r\n,.;:-")
+
+    # Correct this common spelling variation.
+    if value.casefold() == "delshi":
+        value = "Delhi"
+
+    return value.title()
 
 def _user_messages(conversation):
     return [

@@ -105,6 +105,16 @@ def api_weather():
     destination = (request.args.get("destination") or "").strip()
     if not destination:
         return jsonify({"error": "Destination is required."}), 400
+
+    allowed_days = {3, 5, 7, 10, 14, 16}
+    try:
+        forecast_days = int(request.args.get("days", 7))
+    except (TypeError, ValueError):
+        forecast_days = 7
+
+    if forecast_days not in allowed_days:
+        forecast_days = 7
+
     try:
         place = geocode_india(destination)
         if not place:
@@ -115,7 +125,7 @@ def api_weather():
                 "latitude": place["latitude"], "longitude": place["longitude"],
                 "current": "temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m",
                 "daily": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max",
-                "forecast_days": 7, "timezone": "auto"
+                "forecast_days": forecast_days, "timezone": "auto"
             }, timeout=15
         )
         response.raise_for_status()

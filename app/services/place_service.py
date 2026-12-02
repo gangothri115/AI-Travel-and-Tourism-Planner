@@ -202,7 +202,7 @@ def _normalize_feature(feature, destination):
         "phone": props.get("datasource", {}).get("raw", {}).get("phone", ""),
         "wikipedia_url": "",
         "map_url": map_url,
-        "articleURL": map_url,
+        "articleURL": "",
         "destination": destination,
         "source": "Geoapify Places / OpenStreetMap",
         "distance_km": round(float(props.get("distance", 0) or 0) / 1000, 1)
@@ -297,7 +297,6 @@ def _commons_candidates(name, destination):
     candidates = {}
     for query in queries:
         try:
-            time.sleep(1.5)
             response = SESSION.get(
                 "https://commons.wikimedia.org/w/api.php",
                 params={
@@ -307,7 +306,7 @@ def _commons_candidates(name, destination):
                     "iiurlwidth": 1100, "format": "json",
                 },
                 headers={"Accept": "application/json"},
-                timeout=(4, 12),
+                timeout=(3, 5),
             )
             response.raise_for_status()
             pages = ((response.json().get("query") or {}).get("pages") or {}).values()
@@ -374,6 +373,76 @@ def _wikipedia_candidate(name):
     return None
 
 
+
+def _wikipedia_article_info(name, destination):
+    """Find an article and its text using one Wikipedia API request."""
+    name = _clean(name)
+    destination = _clean(destination)
+
+    if not name:
+        return {}
+
+    try:
+        response = SESSION.get(
+            "https://en.wikipedia.org/w/api.php",
+            params={
+                "action": "query",
+                "generator": "search",
+                "gsrsearch": f"{name} {destination} India",
+                "gsrnamespace": 0,
+                "gsrlimit": 5,
+                "prop": "extracts|info",
+                "explaintext": "1",
+                "exsectionformat": "plain",
+                "inprop": "url",
+                "format": "json",
+            },
+            headers={"Accept": "application/json"},
+            timeout=(4, 8),
+        )
+        response.raise_for_status()
+
+        pages = response.json().get("query", {}).get("pages", {})
+        requested = _photo_normalize(name)
+        requested_words = set(requested.split())
+
+        best_page = None
+        best_score = 0
+
+        for page in pages.values():
+            title = page.get("title", "")
+            normalized = _photo_normalize(title)
+            title_words = set(normalized.split())
+
+            if not title_words:
+                continue
+
+            overlap = len(requested_words & title_words) / max(len(requested_words), 1)
+            score = overlap
+
+            if normalized == requested:
+                score += 1.0
+            elif requested and requested in normalized:
+                score += 0.5
+
+            if score > best_score:
+                best_score = score
+                best_page = page
+
+        if not best_page or best_score < 0.7:
+            return {}
+
+        return {
+            "wikipedia_url": best_page.get("fullurl", ""),
+            "article_extract": best_page.get("extract", "")[:10000],
+            "article_title": best_page.get("title", ""),
+        }
+
+    except (requests.RequestException, ValueError) as exc:
+        print("WIKIPEDIA ARTICLE SEARCH ERROR:", name, exc)
+        return {}
+
+
 def _get_or_download_place_photo(name, destination):
     """Persistent local photo cache; retry misses after a short interval."""
     key = _photo_normalize(name) + "|" + _photo_normalize(destination)
@@ -417,8 +486,28 @@ def _get_or_download_place_photo(name, destination):
 
 
 def _add_real_photos(places, destination):
-    """Download and locally cache photographs for all visible attraction cards."""
+    """Enrich attractions with Wikipedia details and locally cached photographs."""
     targets = places[:18]
+
+    # Fetch article information independently of photo availability.
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        jobs = {
+            pool.submit(_wikipedia_article_info, item["name"], destination): item
+            for item in targets
+        }
+        for future in as_completed(jobs):
+            item = jobs[future]
+            try:
+                article = future.result()
+                if article.get("wikipedia_url"):
+                    item["wikipedia_url"] = article["wikipedia_url"]
+                    item["articleURL"] = article["wikipedia_url"]
+                    item["article_extract"] = article.get("article_extract", "")
+                    item["article_title"] = article.get("article_title", "")
+            except Exception as exc:
+                print("WIKIPEDIA ARTICLE ENRICHMENT ERROR:", item.get("name"), exc)
+
+    # Download photos only for places that do not already have an image.
     with ThreadPoolExecutor(max_workers=1) as pool:
         jobs = {
             pool.submit(_get_or_download_place_photo, item["name"], destination): item
@@ -438,6 +527,7 @@ def _add_real_photos(places, destination):
                     item["wikipedia_url"] = article_url
             except Exception as exc:
                 print("PHOTO ENRICHMENT ERROR:", item.get("name"), exc)
+
     return places
 
 

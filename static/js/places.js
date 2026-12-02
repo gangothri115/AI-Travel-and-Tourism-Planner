@@ -195,7 +195,7 @@ document.addEventListener("DOMContentLoaded", function () {
                 name: item.name,
                 image: item.image || "",
                 description: item.description || item.category || "Explore this attraction.",
-                articleURL: item.wikipedia_url || item.map_url || "",
+                articleURL: item.wikipedia_url || "",
                 category: item.category || "Attraction",
                 latitude: item.latitude,
                 longitude: item.longitude,
@@ -222,7 +222,9 @@ document.addEventListener("DOMContentLoaded", function () {
                 if (!existing.image && item.image) existing.image = item.image;
                 if ((!existing.description || existing.description.length < 35) &&
                     item.description) existing.description = item.description;
-                if (!existing.articleURL && item.articleURL) existing.articleURL = item.articleURL;
+                if (item.articleURL && /wikipedia\.org\/wiki\//i.test(item.articleURL)) {
+                    existing.articleURL = item.articleURL;
+                }
                 continue;
             }
 
@@ -356,7 +358,9 @@ document.addEventListener("DOMContentLoaded", function () {
 
             const timing = document.createElement("p");
             timing.className = "real-place-timing";
-            timing.textContent = "🕒 Check official visiting hours";
+            timing.textContent = place.opening_hours
+                ? "🕒 " + place.opening_hours
+                : "🕒 Visiting hours unavailable";
 
             const actions = document.createElement("div");
             actions.className = "real-place-actions";
@@ -536,6 +540,96 @@ card.append(imageArea, content);
         return modal;
     }
 
+
+    async function loadPlaceHistory(place) {
+        const output = document.getElementById("placeHistoryText");
+        if (!output) return;
+
+        output.textContent = "Finding historical information...";
+
+        const normalize = value => (value || "")
+            .toLowerCase().replace(/[^a-z0-9 ]/g, " ")
+            .replace(/\s+/g, " ").trim();
+
+        async function searchWikipedia(query) {
+            const params = new URLSearchParams({
+                action: "query",
+                generator: "search",
+                gsrsearch: query,
+                gsrnamespace: "0",
+                gsrlimit: "8",
+                prop: "extracts|info",
+                explaintext: "1",
+                exintro: "1",
+                inprop: "url",
+                format: "json",
+                origin: "*"
+            });
+
+            const response = await fetch(
+                "https://en.wikipedia.org/w/api.php?" + params
+            );
+            if (!response.ok) throw new Error("Wikipedia request failed");
+
+            const data = await response.json();
+            return Object.values(data.query?.pages || {});
+        }
+
+        try {
+            const requested = normalize(place.name);
+            const words = requested.split(" ").filter(Boolean);
+
+            let pages = await searchWikipedia(place.name);
+            let best = null;
+            let bestScore = 0;
+
+            for (const page of pages) {
+                const title = normalize(page.title);
+                const titleWords = title.split(" ");
+                const overlap = words.filter(w => titleWords.includes(w)).length;
+                let score = overlap / Math.max(words.length, 1);
+
+                if (title === requested) score += 1;
+                else if (requested && title.includes(requested)) score += 0.5;
+
+                if (score > bestScore) {
+                    bestScore = score;
+                    best = page;
+                }
+            }
+
+            let destinationBackground = false;
+
+            if (!best || bestScore < 0.7 || !best.extract) {
+                pages = await searchWikipedia(destination + " Venkateswara Temple history");
+                best = pages.find(page =>
+                    normalize(page.title).includes("tirumala") &&
+                    page.extract
+                ) || pages.find(page => page.extract);
+
+                destinationBackground = true;
+            }
+
+            if (!best || !best.extract) {
+                output.textContent =
+                    "No historical article was found for this attraction or its destination.";
+                return;
+            }
+
+            const extract = best.extract.trim();
+            output.textContent =
+                (destinationBackground
+                    ? "Destination background (not the verified history of this exact attraction): "
+                    : "History and significance: ") +
+                extract.slice(0, 1600);
+
+        } catch (error) {
+            console.error("PLACE HISTORY ERROR:", error);
+            output.textContent =
+                "Historical information could not be loaded. Please try again.";
+        }
+    }
+
     function openPlaceDetails(place) {
         const modal = createDetailsModal();
         const body = modal.querySelector(".place-details-body");
@@ -572,26 +666,24 @@ card.append(imageArea, content);
 
                 <section class="place-fact-section">
                     <h3>History and significance</h3>
-                    <p>
-                        The available article may describe the history and
-                        significance of this attraction. Open the source below
-                        for more detailed historical information.
-                    </p>
+                    <p id="placeHistoryText">Loading historical information...</p>
                 </section>
 
                 <section class="place-fact-section">
                     <h3>Visiting hours</h3>
-                    <p>
-                        Hours have not been verified here. Check the official
-                        website or contact the site before travelling.
-                    </p>
+                    <p>${escapeHTML(place.opening_hours || "Visiting hours are not available from the current place data. Please check the official website before travelling.")}</p>
                 </section>
 
                 <div class="place-detail-links">
-                    <a href="${escapeHTML(place.articleURL)}"
-                       target="_blank" rel="noopener noreferrer">
-                        Read source article ↗
-                    </a>
+                    <a href="${escapeHTML(
+                        place.articleURL && /wikipedia\.org\/wiki\//i.test(place.articleURL)
+                            ? place.articleURL
+                            : "https://www.google.com/search?q=" + encodeURIComponent(place.name + " " + destination + " history")
+                    )}" target="_blank" rel="noopener noreferrer">Search / read source article ↗</a>
+
+                    ${place.website
+                        ? `<a href="${escapeHTML(place.website)}" target="_blank" rel="noopener noreferrer">Official website ↗</a>`
+                        : ""}
 
                     <a href="https://www.google.com/maps/search/?api=1&query=${
                         encodeURIComponent(place.name + " " + destination)
@@ -644,6 +736,8 @@ card.append(imageArea, content);
         modal.classList.add("is-open");
         modal.setAttribute("aria-hidden", "false");
         document.body.classList.add("place-modal-open");
+
+        loadPlaceHistory(place);
     }
 
     function closePlaceDetails() {

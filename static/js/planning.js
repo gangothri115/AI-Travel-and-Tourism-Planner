@@ -522,13 +522,17 @@ document.addEventListener("DOMContentLoaded", function () {
         const weatherGrid = $("weatherGrid");
         if (!weatherGrid) return;
         const currentBox = document.querySelector(".current-weather");
+        const weatherDays = $("weatherDays");
+        const selectedDays = weatherDays ? weatherDays.value : "7";
         weatherGrid.innerHTML = '<p class="places-message">Loading weather forecast...</p>';
         if (!trip.destination) {
             weatherGrid.innerHTML = '<p class="places-message">Add a destination to view weather.</p>';
             return;
         }
         try {
-            const response = await fetch(`/api/weather?destination=${encodeURIComponent(trip.destination)}`);
+            const response = await fetch(
+                `/api/weather?destination=${encodeURIComponent(trip.destination)}&days=${selectedDays}`
+            );
             const data = await response.json();
             if (!response.ok) throw new Error(data.error || "Weather unavailable");
             const current = data.current || {};
@@ -537,12 +541,36 @@ document.addEventListener("DOMContentLoaded", function () {
             const description = weatherNames[current.weather_code] || "Weather conditions";
             if (currentBox) currentBox.innerHTML = `<div class="weather-icon">🌤️</div><div class="weather-information"><small>CURRENT CONDITIONS · ${escapeHTML([loc.name,loc.admin1].filter(Boolean).join(", "))}</small><h2>${Number(current.temperature_2m).toFixed(1)}°C · ${escapeHTML(description)}</h2><p>Feels like ${current.apparent_temperature}°C · Humidity ${current.relative_humidity_2m}% · Wind ${current.wind_speed_10m} km/h</p></div>`;
             const daily = data.daily || {};
-            weatherGrid.innerHTML = (daily.time || []).map((date,i) => `<div class="weather-card"><h3>${new Date(date+"T12:00:00").toLocaleDateString(undefined,{weekday:"short",day:"numeric",month:"short"})}</h3><div class="weather-symbol">${Number(daily.precipitation_probability_max?.[i]||0)>50?"🌧️":"🌤️"}</div><p>${escapeHTML(weatherNames[daily.weather_code?.[i]] || "Forecast")}</p><strong>${daily.temperature_2m_min?.[i] ?? "—"}°C – ${daily.temperature_2m_max?.[i] ?? "—"}°C</strong><p>Rain chance: ${daily.precipitation_probability_max?.[i] ?? "—"}%</p></div>`).join("");
+            const forecastDates = daily.time || [];
+            const availableDays = forecastDates.length;
+            const daysToShow = Math.min(Number(selectedDays), availableDays);
+
+            weatherGrid.innerHTML = forecastDates.slice(0, daysToShow).map((date, i) => `
+                <div class="weather-card">
+                    <h3>${new Date(date + "T12:00:00").toLocaleDateString(undefined, {
+                        weekday: "short", day: "numeric", month: "short"
+                    })}</h3>
+                    <div class="weather-symbol">
+                        ${Number(daily.precipitation_probability_max?.[i] || 0) > 50 ? "🌧️" : "🌤️"}
+                    </div>
+                    <p>${escapeHTML(weatherNames[daily.weather_code?.[i]] || "Forecast")}</p>
+                    <strong>${daily.temperature_2m_min?.[i] ?? "—"}°C – ${daily.temperature_2m_max?.[i] ?? "—"}°C</strong>
+                    <p>Rain chance: ${daily.precipitation_probability_max?.[i] ?? "—"}%</p>
+                </div>
+            `).join("");
+
+            if (availableDays < Number(selectedDays)) {
+                weatherGrid.insertAdjacentHTML(
+                    "beforeend",
+                    `<p class="places-message">Showing ${availableDays} available forecast days. The weather service currently provides fewer days than requested.</p>`
+                );
+            }
         } catch (error) {
             weatherGrid.innerHTML = `<div class="places-message"><p>🌦️ ${escapeHTML(error.message)}</p><button type="button" id="retryWeather">Try again</button></div>`;
             $("retryWeather")?.addEventListener("click", loadWeather);
         }
     }
+    $("weatherDays")?.addEventListener("change", loadWeather);
     loadWeather();
 
     /* ---------------- LIVE ROAD ROUTES ---------------- */

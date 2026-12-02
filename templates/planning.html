@@ -2,6 +2,7 @@
 
 {% block title %}
 AI Travel Planner
+
 {% endblock %}
 
 
@@ -99,29 +100,7 @@ AI Travel Planner
             </button>
 
 
-            <button
-                class="planning-tab"
-                data-tab="routes"
-                type="button"
-            >
 
-                <span class="tab-icon">
-                    🗺️
-                </span>
-
-                <span class="tab-text">
-
-                    <strong>
-                        Routes
-                    </strong>
-
-                    <small>
-                        Available Options
-                    </small>
-
-                </span>
-
-            </button>
 
         </div>
 
@@ -436,13 +415,22 @@ AI Travel Planner
 
                 <div class="forecast-heading">
 
-                    <h3>
-                        📅 Weather During Your Trip
-                    </h3>
+                    <div class="forecast-heading-copy">
+                        <h3>📅 Weather During Your Trip</h3>
+                        <p>Daily conditions and temperature forecast</p>
+                    </div>
 
-                    <p>
-                        Forecast for each day of your journey
-                    </p>
+                    <div class="forecast-day-selector">
+                        <label for="weatherDays">Show forecast for:</label>
+                        <select id="weatherDays" aria-label="Select forecast duration">
+                            <option value="3">3 days</option>
+                            <option value="5">5 days</option>
+                            <option value="7" selected>7 days</option>
+                            <option value="10">10 days</option>
+                            <option value="14">14 days</option>
+                            <option value="16">16 days</option>
+                        </select>
+                    </div>
 
                 </div>
 
@@ -462,42 +450,7 @@ AI Travel Planner
              ROUTES
         ================================================== -->
 
-        <section
-            id="routes-section"
-            class="tab-section"
-        >
 
-            <div class="planning-card">
-
-                <div class="section-title">
-
-                    <div class="section-icon">
-                        🗺️
-                    </div>
-
-                    <div>
-
-                        <h2>
-                            Available Routes
-                        </h2>
-
-                        <p>
-                            Compare available travel options
-                        </p>
-
-                    </div>
-
-                </div>
-
-
-                <div
-                    id="routesGrid"
-                    class="routes-grid"
-                ></div>
-
-            </div>
-
-        </section>
 
 
 
@@ -556,6 +509,5 @@ AI Travel Planner
     src="{{ url_for('static', filename='js/places.js') }}?v=30"
     defer
 ></script>
-
-
+<script src="{{ url_for('static', filename='js/travel_essentials.js') }}?v=5" defer></script>
 {% endblock %}
