@@ -2,25 +2,30 @@ import re
 
 
 def clean_location(value):
-    """Extract only the location, removing trip details accidentally appended."""
+    """Extract a location without appended trip details."""
     value = re.sub(r"\s+", " ", str(value or "")).strip()
 
-    # Cut off duration, budget, transport and traveller details.
-    value = re.split(
-        r"\b(?:\d{1,2}\s*days?|"
-        r"with\s+\d[\d,]*(?:\.\d+)?\s*(?:budget|rupees|rs\.?|inr)?|"
-        r"\d[\d,]*(?:\.\d+)?\s*(?:budget|rupees|rs\.?|inr)\b|"
-        r"budget|for\s+\d+\s+(?:members|people|persons|travellers|travelers)|"
-        r"₹|by\s+(?:car|bus|train|bike|flight))\b",
-        value,
-        maxsplit=1,
-        flags=re.IGNORECASE,
-    )[0]
+    markers = [
+        r"\bwith\s+budget\b",
+        r"\bbudget\b",
+        r"\bfor\s+(?=\d)",
+        r"\b\d{1,2}\s*days?\b",
+        r"\bfor\s+\d+\s+(?:members|people|persons|travellers|travelers)\b",
+        r"\b(?:₹|rs\.?|inr)\s*\d",
+        r"\bby\s+(?:car|bus|train|bike|flight)\b",
+        r"\b\d[\d,]*(?:\.\d+)?\s*(?:rupees|rs\.?|inr)\b",
+    ]
 
-    value = re.sub(r"\s+(?:fro|from)\s*$", "", value, flags=re.IGNORECASE)
+    positions = [
+        match.start()
+        for marker in markers
+        if (match := re.search(marker, value, re.IGNORECASE))
+    ]
+    if positions:
+        value = value[:min(positions)]
+
     value = re.sub(r"\s+", " ", value).strip(" \t\r\n,.;:-")
 
-    # Correct this common spelling variation.
     if value.casefold() == "delshi":
         value = "Delhi"
 
