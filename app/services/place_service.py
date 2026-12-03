@@ -552,9 +552,9 @@ def search_places(destination):
 
     features = _geoapify_places(
         location,
-        "tourism.attraction,tourism.sights,entertainment,heritage,leisure.park,natural,natural.water,natural.mountain",
+        "tourism",
         limit=50,
-        radius=20000,
+        radius=30000,
     )
     places, seen = [], set()
     for feature in features:

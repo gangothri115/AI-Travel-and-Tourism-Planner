@@ -12,3 +12,15 @@ instance/
 .env
 .env.*
 !.env.example
+# Backup files
+*.bak
+*.backup
+*.backup_*
+*.recovery_backup
+*.syntaxfix_*
+backups/
+
+# Runtime uploaded images
+static/uploads/place_photos/
+
+

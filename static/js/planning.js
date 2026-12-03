@@ -27,6 +27,15 @@ document.addEventListener("DOMContentLoaded", function () {
 
     const $ = (id) => document.getElementById(id);
 
+    // Every trip owns a separate list of selected places.
+    let activeTripId = sessionStorage.getItem("activeTripId");
+    if (!activeTripId) {
+        activeTripId = "trip-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8);
+        sessionStorage.setItem("activeTripId", activeTripId);
+    }
+    const TRIP_PLACES_KEY = "tripPlaces_" + activeTripId;
+
+
     function getValue(value, fallback = "Not specified") {
         return value === null || value === undefined || value === ""
             ? fallback
@@ -418,9 +427,10 @@ document.addEventListener("DOMContentLoaded", function () {
         `;
 
         $("detailsAddToTrip").addEventListener("click", () => {
-            const added = savePlace("selectedTripPlaces", details);
+            const added = savePlace(TRIP_PLACES_KEY, details);
             $("detailsAddToTrip").textContent =
                 added ? "✓ Added to Trip" : "➕ Add to Trip";
+            loadRoutes();
         });
 
         $("detailsFavorite").addEventListener("click", () => {
@@ -448,7 +458,7 @@ document.addEventListener("DOMContentLoaded", function () {
                 if (manualStatus) manualStatus.textContent = "Enter a place name first.";
                 return;
             }
-            const list = readStorage("selectedTripPlaces");
+            const list = readStorage(TRIP_PLACES_KEY);
             const exists = list.some(item => String(item.name || "").toLowerCase() === name.toLowerCase());
             if (!exists) {
                 list.push({
@@ -459,16 +469,17 @@ document.addEventListener("DOMContentLoaded", function () {
                     source: "manual",
                     image: ""
                 });
-                localStorage.setItem("selectedTripPlaces", JSON.stringify(list));
+                localStorage.setItem(TRIP_PLACES_KEY, JSON.stringify(list));
             }
             if (manualStatus) manualStatus.textContent = exists ? "This place is already in your trip." : `${name} added to your trip.`;
             if (manualName) manualName.value = "";
             if (manualNotes) manualNotes.value = "";
+            loadRoutes();
         });
     }
 
     function makeDayPlan() {
-        const selected = readStorage("selectedTripPlaces");
+        const selected = readStorage(TRIP_PLACES_KEY);
         const days = Math.max(1, Number(trip.days) || Math.max(1, Math.ceil(selected.length / 3)));
         const destination = trip.destination || "your destination";
         const groups = Array.from({length: days}, () => []);
@@ -584,7 +595,7 @@ document.addEventListener("DOMContentLoaded", function () {
             routesGrid.innerHTML = '<div class="places-message">Enter both starting location and destination in your trip summary to calculate a route.</div>';
             return;
         }
-        const selectedPlaces = readStorage("selectedTripPlaces");
+        const selectedPlaces = readStorage(TRIP_PLACES_KEY);
         const stopNames = selectedPlaces
             .map(item => item && item.name)
             .filter(Boolean)
@@ -596,6 +607,41 @@ document.addEventListener("DOMContentLoaded", function () {
             const response = await fetch(`/api/routes?${params.toString()}`);
             const data = await response.json();
             if (!response.ok) throw new Error(data.error || "Route unavailable");
+            const orderedStopNames = Array.isArray(data.stops) ? data.stops : stopNames;
+
+            // Render routes immediately. Nearby places load separately afterward.
+            const nearbyByRoute = (data.routes || []).map(() => []);
+
+            const routeNearbyPlaces = [];
+
+            const mappedPoints = Array.isArray(data.waypoints) ? data.waypoints : [];
+            const coordinateText = point =>
+                `${point.latitude},${point.longitude}`;
+
+            const journeyParams = new URLSearchParams({
+                api: "1",
+                origin: mappedPoints.length ? coordinateText(mappedPoints[0]) : from,
+                destination: mappedPoints.length
+                    ? coordinateText(mappedPoints[mappedPoints.length - 1])
+                    : to,
+                travelmode: "driving"
+            });
+
+            const mapStops = mappedPoints.length > 2
+                ? mappedPoints.slice(1, -1).map(coordinateText)
+                : [];
+
+            if (mapStops.length) {
+                journeyParams.set("waypoints", mapStops.join("|"));
+            }
+            const journeyUrl = "https://www.google.com/maps/dir/?" + journeyParams.toString();
+            const stopsHTML = orderedStopNames.length
+                ? `<details class="journey-stops" open>
+                    <summary>📍 Your journey stops (${orderedStopNames.length})</summary>
+                    <ol>${orderedStopNames.map(name => `<li>${escapeHTML(name)}</li>`).join("")}</ol>
+                   </details>`
+                : `<p>No additional stops selected. Your route goes directly to the destination.</p>`;
+
             routesGrid.innerHTML = (data.routes || []).map((route,index) => {
                 const legs = (route.legs || []).map(leg => {
                     const important = (leg.steps || []).filter((step, stepIndex) => {
@@ -614,17 +660,136 @@ document.addEventListener("DOMContentLoaded", function () {
                         </details>
                     </section>`;
                 }).join("");
+
+                const nearbyHTML = `<section class="route-nearby-section" data-nearby-route="${index}">
+                    <p class="route-nearby-empty">Loading restaurants, hotels, petrol bunks, parking and attractions along this route...</p>
+                </section>`;
+
                 return `<article class="route-card route-card-detailed">
                     <h3>🚗 Route option ${index+1}</h3>
                     <p><strong>${escapeHTML(data.from)} → ${escapeHTML(data.to)}</strong></p>
                     <p>📏 Total distance: ${route.distance_text}</p>
                     <p>⏱️ Estimated driving time: ${route.duration_text}</p>
+                    ${nearbyHTML}
+                    ${stopsHTML}
+                    <a class="modify-button start-journey-button"
+                       href="${escapeHTML(journeyUrl)}"
+                       target="_blank" rel="noopener noreferrer">
+                       🚗 Start Journey in Google Maps
+                    </a>
                     <details class="route-full-details">
                         <summary>View route details</summary>
                         ${legs || "<p>Detailed road instructions are unavailable for this route.</p>"}
                     </details>
                 </article>`;
             }).join("");
+
+            // Add a nearby place to this trip and recalculate its route.
+            routesGrid.onclick = async function (event) {
+                const button = event.target.closest("[data-add-route-stop]");
+                if (!button) return;
+
+                const place = routeNearbyPlaces[Number(button.dataset.addRouteStop)];
+                if (!place) return;
+
+                let selected = [];
+                try {
+                    selected = JSON.parse(localStorage.getItem(TRIP_PLACES_KEY) || "[]");
+                    if (!Array.isArray(selected)) selected = [];
+                } catch (_) {
+                    selected = [];
+                }
+
+                const exists = selected.some(item =>
+                    String(item.name || "").trim().toLowerCase() ===
+                    String(place.name || "").trim().toLowerCase()
+                );
+
+                if (exists) {
+                    button.textContent = "✓ Already Added";
+                    return;
+                }
+
+                selected.push({
+                    ...place,
+                    destination: trip.destination,
+                    tripId: activeTripId,
+                    addedAt: new Date().toISOString()
+                });
+
+                localStorage.setItem(TRIP_PLACES_KEY, JSON.stringify(selected));
+                button.textContent = "✓ Added";
+                button.disabled = true;
+
+                await loadRoutes();
+            };
+
+            // Load nearby places after route cards are already visible.
+            for (let index = 0; index < (data.routes || []).length; index++) {
+                const route = data.routes[index];
+                const section = routesGrid.querySelector(`[data-nearby-route="${index}"]`);
+                if (!section) continue;
+
+                try {
+                    const controller = new AbortController();
+                    const timeout = setTimeout(() => controller.abort(), 60000);
+
+                    const nearbyResponse = await fetch("/api/route-nearby", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                            coordinates: route.geometry?.coordinates || []
+                        }),
+                        signal: controller.signal
+                    });
+
+                    clearTimeout(timeout);
+
+                    if (!nearbyResponse.ok) {
+                        throw new Error(`Nearby service returned ${nearbyResponse.status}`);
+                    }
+
+                    const nearbyData = await nearbyResponse.json();
+                    const nearbyPlaces = Array.isArray(nearbyData.places) ? nearbyData.places : [];
+
+                    if (!nearbyPlaces.length) {
+                        section.innerHTML = '<p class="route-nearby-empty">No places were found along this route. You can still use the route and directions above.</p>';
+                        continue;
+                    }
+
+                    section.innerHTML = `
+                        <h4>📍 Places along your route (${nearbyPlaces.length})</h4>
+                        <div class="route-nearby-grid">
+                            ${nearbyPlaces.map(place => {
+                                const placeIndex = routeNearbyPlaces.push(place) - 1;
+                                const facts = [
+                                    place.address ? `<p>📍 ${escapeHTML(place.address)}</p>` : "",
+                                    place.phone ? `<p>☎️ ${escapeHTML(place.phone)}</p>` : "",
+                                    place.opening_hours ? `<p>🕒 ${escapeHTML(place.opening_hours)}</p>` : "",
+                                    place.description ? `<p>${escapeHTML(place.description)}</p>` : "",
+                                    place.website ? `<p><a href="${escapeHTML(place.website)}" target="_blank" rel="noopener noreferrer">Official website ↗</a></p>` : ""
+                                ].filter(Boolean).join("");
+
+                                return `<article class="route-nearby-card">
+                                    ${place.image ? `<img src="${escapeHTML(place.image)}" alt="${escapeHTML(place.name)}" loading="lazy" onerror="this.style.display='none'">` : ""}
+                                    <div class="route-nearby-content">
+                                        <span class="place-type-badge">${escapeHTML(place.type || "Place")}</span>
+                                        <h5>${escapeHTML(place.name)}</h5>
+                                        <details>
+                                            <summary>View Details</summary>
+                                            ${facts || "<p>Additional details are not available from the current source.</p>"}
+                                        </details>
+                                        <a href="${escapeHTML(place.map_url || ("https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(place.name)))}" target="_blank" rel="noopener noreferrer">Open Map ↗</a>
+                                        <button type="button" class="modify-button" data-add-route-stop="${placeIndex}">＋ Add Stop</button>
+                                    </div>
+                                </article>`;
+                            }).join("")}
+                        </div>`;
+                } catch (nearbyError) {
+                    console.warn("Could not load places along route:", nearbyError);
+                    section.innerHTML = '<p class="route-nearby-empty">Nearby places are temporarily unavailable. Your route is ready above.</p>';
+                }
+            }
         } catch (error) {
             routesGrid.innerHTML = `<div class="places-message"><p>🗺️ ${escapeHTML(error.message)}</p><button type="button" id="retryRoutes">Try again</button></div>`;
             $("retryRoutes")?.addEventListener("click", loadRoutes);

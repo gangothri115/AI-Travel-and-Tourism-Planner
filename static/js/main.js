@@ -10,7 +10,11 @@ document.addEventListener("DOMContentLoaded", () => {
     // A new request from Home must never inherit a previous trip's context.
     sessionStorage.removeItem("tripRequirements");
     sessionStorage.removeItem("travelConversation");
-    sessionStorage.removeItem("activeTripId");
+    sessionStorage.setItem(
+      "activeTripId",
+      (crypto.randomUUID ? crypto.randomUUID() : "trip-" + Date.now())
+    );
+    sessionStorage.removeItem("tripHistorySavedForCurrentPlan");
     sessionStorage.setItem("initialTravelMessage", message);
     sessionStorage.setItem("startNewTravelConversation", "1");
     window.location.assign("/chat");

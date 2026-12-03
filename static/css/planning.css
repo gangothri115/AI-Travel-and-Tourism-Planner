@@ -2284,3 +2284,124 @@ html.dark .forecast-heading-copy p,
 html[data-theme="dark"] .forecast-heading-copy p {
     color: #94a3b8;
 }
+
+
+/* ROUTE NEARBY PLACES */
+.route-nearby-section {
+    margin-top: 22px;
+    padding-top: 18px;
+    border-top: 1px solid var(--border, #dce5f3);
+}
+.route-nearby-section > h4 {
+    margin: 0 0 14px;
+    font-size: 17px;
+}
+.route-nearby-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 14px;
+}
+.route-nearby-card {
+    min-width: 0;
+    overflow: hidden;
+    border: 1px solid var(--border, #dce5f3);
+    border-radius: 14px;
+    background: var(--surface, #fff);
+    color: var(--text, #243047);
+}
+.route-nearby-card > img {
+    display: block;
+    width: 100%;
+    height: 145px;
+    object-fit: cover;
+}
+.route-nearby-content {
+    display: grid;
+    gap: 9px;
+    padding: 14px;
+}
+.route-nearby-content h5 {
+    margin: 0;
+    font-size: 15px;
+    overflow-wrap: anywhere;
+}
+.route-nearby-content details p {
+    margin: 8px 0;
+    font-size: 13px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+.route-nearby-content a {
+    color: var(--primary, #2563eb);
+    font-size: 13px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+.route-nearby-content button {
+    width: 100%;
+}
+.route-nearby-empty {
+    padding: 12px;
+    border-radius: 10px;
+    background: var(--surface, #fff);
+    color: var(--muted, #64748b);
+}
+body.dark-mode .route-nearby-card,
+body.dark .route-nearby-card,
+html.dark .route-nearby-card,
+html[data-theme="dark"] .route-nearby-card,
+body[data-theme="dark"] .route-nearby-card {
+    background: #202b3b;
+    color: #edf2f7;
+    border-color: #40516a;
+}
+body.dark-mode .route-nearby-content details,
+body.dark .route-nearby-content details,
+html.dark .route-nearby-content details,
+html[data-theme="dark"] .route-nearby-content details,
+body[data-theme="dark"] .route-nearby-content details {
+    color: #dce6f3;
+}
+@media (max-width: 600px) {
+    .route-nearby-grid {
+        grid-template-columns: 1fr;
+    }
+    .route-nearby-card > img {
+        height: 180px;
+    }
+}
+
+
+
+/* SPACING: JOURNEY STOPS AND ROUTE ACTIONS */
+.route-card .journey-stops {
+    display: block;
+    margin: 18px 0 22px;
+    padding: 8px 0;
+}
+
+.route-card .journey-stops ol {
+    margin: 12px 0 8px 24px;
+    padding-left: 12px;
+    line-height: 1.8;
+}
+
+.route-card .start-journey-button {
+    display: inline-flex;
+    margin: 12px 0 18px;
+    padding: 12px 20px;
+    align-items: center;
+}
+
+.route-card .route-full-details {
+    display: block;
+    margin-top: 8px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border-color, #e5e7eb);
+}
+
+.route-card .route-full-details summary {
+    padding: 5px 0;
+    cursor: pointer;
+}
+

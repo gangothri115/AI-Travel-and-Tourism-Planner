@@ -12,7 +12,12 @@ document.addEventListener("DOMContentLoaded", function () {
     let destination = String(trip.destination || "").trim();
 
     const FAVORITES_KEY = "favoritePlaces";
-    const TRIP_PLACES_KEY = "selectedTripPlaces";
+    let activeTripId = sessionStorage.getItem("activeTripId");
+    if (!activeTripId) {
+        activeTripId = "trip-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8);
+        sessionStorage.setItem("activeTripId", activeTripId);
+    }
+    const TRIP_PLACES_KEY = "tripPlaces_" + activeTripId;
 
     let places = [];
 
@@ -485,11 +490,11 @@ card.append(imageArea, content);
             selected.splice(index, 1);
         } else {
             selected.push({
+                ...place,
                 name: place.name,
                 destination: destination,
-                image: place.image,
-                articleURL: place.articleURL,
-                description: place.description
+                tripId: activeTripId,
+                addedAt: new Date().toISOString()
             });
         }
 

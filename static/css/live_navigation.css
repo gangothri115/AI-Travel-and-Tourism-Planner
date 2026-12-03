@@ -1,0 +1,31 @@
+.live-journey-app{display:grid;grid-template-columns:minmax(0,1fr) minmax(340px,1fr);gap:18px;margin:20px 0 28px;align-items:stretch}
+.live-map-column,.live-journey-panel{background:var(--card-bg,#fff);border:1px solid #dce4ef;border-radius:18px;overflow:hidden;box-shadow:0 8px 28px #1725540d}
+#liveJourneyMap{height:560px;width:100%;background:#e8eef5}
+.live-map-actions{display:flex;gap:9px;flex-wrap:wrap;padding:14px}
+.live-primary,.live-secondary{border:0;border-radius:10px;padding:11px 15px;font-weight:700;cursor:pointer}
+.live-primary{background:#2563eb;color:#fff}.live-secondary{background:#eef2ff;color:#1e40af}
+.live-secondary:disabled{opacity:.45;cursor:not-allowed}
+.gps-status{padding:0 15px 14px;margin:0;color:#64748b;font-size:13px}.gps-error{color:#dc2626}
+.live-journey-panel{padding:20px;max-height:690px;overflow:auto}
+.live-panel-heading,.live-nearby-heading{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.live-panel-heading h3{margin:3px 0 12px;font-size:21px}.live-eyebrow{font-size:10px;letter-spacing:1.5px;color:#64748b;font-weight:800}
+.live-badge{background:#eff6ff;color:#1d4ed8;border-radius:30px;padding:7px 10px;font-size:12px;font-weight:700}
+.live-progress-track{height:8px;background:#e8edf5;border-radius:20px;overflow:hidden}.live-progress-track div{height:100%;width:0;background:#2563eb;transition:width .3s}
+#liveProgressText{font-size:13px;color:#64748b;margin:8px 0 20px}
+.live-journey-panel h4{margin:15px 0 10px}
+.live-stops-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.live-stops-list li{display:grid;grid-template-columns:28px 1fr auto;align-items:center;gap:9px;padding:9px;border:1px solid #e5eaf1;border-radius:11px;font-size:13px}
+.stop-number{width:25px;height:25px;border-radius:50%;display:grid;place-items:center;background:#eff6ff;color:#1d4ed8;font-weight:800}
+.live-stops-list li button{border:0;background:#f1f5f9;border-radius:7px;padding:6px;font-size:11px;cursor:pointer}
+.live-stops-list .stop-complete{background:#f0fdf4;border-color:#bbf7d0}
+.live-stops-list .stop-complete .stop-number{background:#16a34a;color:white}
+.live-nearby-heading span,.live-data-note{font-size:11px;color:#64748b}
+.live-filter-row{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.live-filter{border:1px solid #dbe3ee;background:#fff;border-radius:20px;padding:7px 10px;font-size:11px;cursor:pointer}
+.live-filter.active{background:#1d4ed8;color:white;border-color:#1d4ed8}
+.live-nearby-list{display:grid;gap:8px}
+.live-nearby-card{display:flex;justify-content:space-between;align-items:center;gap:8px;border:1px solid #e5eaf1;border-radius:11px;padding:10px}
+.live-nearby-card b{font-size:13px}.live-nearby-card small{display:block;color:#64748b;font-size:11px;margin-top:3px}
+.live-nearby-card a{font-size:12px;color:#1d4ed8;font-weight:700;text-decoration:none;white-space:nowrap}
+@media(max-width:850px){.live-journey-app{grid-template-columns:1fr}.live-journey-panel{max-height:none}#liveJourneyMap{height:380px}}
+@media(prefers-color-scheme:dark){.live-journey-panel,.live-map-column{background:#111827;border-color:#334155;color:#e5e7eb}.live-stops-list li,.live-nearby-card{border-color:#334155}.live-filter{background:#1f2937;color:#e5e7eb;border-color:#475569}.live-stops-list li button{background:#334155;color:#e5e7eb}}

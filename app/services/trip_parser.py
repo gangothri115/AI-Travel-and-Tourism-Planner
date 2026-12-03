@@ -6,7 +6,7 @@ def clean_location(value):
     value = re.sub(r"\s+", " ", str(value or "")).strip()
 
     markers = [
-        r"\bwith\s+budget\b",
+        r"\bwith\s+(?:a\s+)?budget\b",
         r"\bbudget\b",
         r"\bfor\s+(?=\d)",
         r"\b\d{1,2}\s*days?\b",
@@ -147,7 +147,7 @@ def extract_trip_requirements(conversation):
                 trip["travellers"] = int(bare.group(1))
 
     # Days: only a number explicitly attached to day/days.
-    match, _ = _latest_match(r"\b([0-9]{1,2})\s*days?\b", messages)
+    match, _ = _latest_match(r"\b([0-9]{1,2})\s*[- ]?\s*days?\b", messages)
     if match:
         trip["days"] = int(match.group(1))
 

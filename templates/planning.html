@@ -2,8 +2,9 @@
 
 {% block title %}
 AI Travel Planner
-
 {% endblock %}
+
+
 
 
 {% block content %}
@@ -450,6 +451,17 @@ AI Travel Planner
              ROUTES
         ================================================== -->
 
+        <section class="planning-section" id="routes-section">
+            <div class="section-heading">
+                <h2>🚗 Your Journey</h2>
+                <p>Your selected places will be included between your starting point and destination.</p>
+            </div>
+            <div id="routesGrid" class="routes-grid">
+                <div class="places-message">Calculating your journey routes...</div>
+            </div>
+        </section>
+
+
 
 
 
@@ -482,10 +494,9 @@ AI Travel Planner
     href="{{ url_for('static', filename='css/main.css') }}"
 >
 
-<link
-    rel="stylesheet"
-    href="{{ url_for('static', filename='css/planning.css') }}"
->
+<link rel="stylesheet" href="{{ url_for('static', filename='css/planning.css') }}">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
 
 <link
     rel="stylesheet"
